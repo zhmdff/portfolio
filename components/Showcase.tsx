@@ -19,6 +19,7 @@ interface ShowcaseSectionProps {
 }
 
 function ShowcaseSection({ kind, title, viewAllLabel, id, initial }: ShowcaseSectionProps) {
+  const { href } = useLanguage();
   const [projects, setProjects] = useState<PortfolioListItem[]>(initial ?? []);
   const [loading, setLoading] = useState(initial === null);
 
@@ -62,7 +63,7 @@ function ShowcaseSection({ kind, title, viewAllLabel, id, initial }: ShowcaseSec
           <div className="geometric-line"></div>
         </div>
         <Link
-          href="/projects"
+          href={href("/projects")}
           className="text-[10px] uppercase tracking-widest font-medium border border-foreground/20 px-4 py-2 hover:border-foreground hover:bg-foreground hover:text-background transition-all duration-300 ml-8 whitespace-nowrap"
         >
           {viewAllLabel} &rarr;

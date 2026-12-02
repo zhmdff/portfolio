@@ -1,24 +1,31 @@
 "use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
+import { localizedPath, stripLang } from "@/lib/i18n";
 
+// Real links (not buttons) so crawlers can reach both language versions of every page.
 export default function LanguageSwitcher() {
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
+  const path = stripLang(usePathname() ?? "/");
 
   return (
     <div className="flex items-center gap-4 text-[10px] uppercase tracking-widest font-medium">
-      <button 
-        onClick={() => setLanguage("az")}
+      <Link
+        href={localizedPath("az", path)}
+        hrefLang="az"
         className={`transition-opacity hover:opacity-100 ${language === "az" ? "opacity-100 underline underline-offset-4" : "opacity-60"}`}
       >
         AZ
-      </button>
+      </Link>
       <div className="w-px h-3 bg-foreground/20"></div>
-      <button 
-        onClick={() => setLanguage("en")}
+      <Link
+        href={localizedPath("en", path)}
+        hrefLang="en"
         className={`transition-opacity hover:opacity-100 ${language === "en" ? "opacity-100 underline underline-offset-4" : "opacity-60"}`}
       >
         EN
-      </button>
+      </Link>
     </div>
   );
 }

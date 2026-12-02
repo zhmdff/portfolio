@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 // import ControllerArt from "@/components/ControllerArt"; // hidden for now
 import DevArt from "@/components/DevArt";
 import ContactForm from "@/components/ContactForm";
@@ -19,7 +20,7 @@ interface HomeClientProps {
 }
 
 export default function HomeClient({ webProjects, softwareProjects }: HomeClientProps) {
-  const { language } = useLanguage();
+  const { language, href } = useLanguage();
   const t = translations[language];
 
   return (
@@ -31,6 +32,9 @@ export default function HomeClient({ webProjects, softwareProjects }: HomeClient
             zhmdff
           </div>
           <div className="flex items-center gap-8 sm:gap-12">
+            <Link href={href("/about")} className="text-[10px] uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity">
+              {t.about_nav}
+            </Link>
             <div className="hidden sm:flex items-center gap-8">
               <SocialLinks />
               <LanguageSwitcher />

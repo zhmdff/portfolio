@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | Mahmud Ahmadov",
   },
   description:
-    "Mahmud Ahmadov (zhmdff) is a Software Developer based in Baku, Azerbaijan. Specialist in C#, system architecture, and high-performance web and game systems.",
+    "Mahmud Ahmadov (zhmdff) is a freelance software developer specializing in C#, .NET, system architecture, and high-performance web and game systems. Author of Zhmdff.Auth, dauclem and Clipber.",
   keywords: [
     "Mahmud Ahmadov",
     "Mahmud Əhmədov",
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Mahmud Ahmadov | Software Developer",
     description:
-      "Mahmud Ahmadov (zhmdff) - Portfolio of a Software Developer based in Baku.",
+      "Mahmud Ahmadov (zhmdff) - Portfolio of a software developer specializing in systems and C#.",
     images: ["/icon.jpg"],
     creator: "@zhmdff",
   },

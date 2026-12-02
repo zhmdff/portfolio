@@ -10,14 +10,14 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 
 export default function ProjectsClient({ projects }: { projects: PortfolioListItem[] }) {
-  const { language } = useLanguage();
+  const { language, href } = useLanguage();
   const t = translations[language];
 
   return (
     <div className="min-h-screen flex flex-col selection:bg-foreground selection:text-background">
       <nav className="sticky top-0 z-50 w-full bg-background/60 backdrop-blur-xl border-b border-foreground/5">
         <div className="max-w-7xl mx-auto px-6 sm:px-12 flex justify-between items-center py-6">
-          <Link href="/" className="text-xl font-medium tracking-tighter hover:opacity-70 transition-opacity">
+          <Link href={href("/")} className="text-xl font-medium tracking-tighter hover:opacity-70 transition-opacity">
             zhmdff
           </Link>
           <div className="flex items-center gap-8 sm:gap-12">
@@ -33,7 +33,7 @@ export default function ProjectsClient({ projects }: { projects: PortfolioListIt
       <main className="flex-1 w-full max-w-7xl mx-auto px-6 sm:px-12 py-12 space-y-12">
         <div className="space-y-6">
           <Link
-            href="/"
+            href={href("/")}
             className="text-[10px] uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity inline-flex items-center gap-2"
           >
             &larr; {t.back_to_home}

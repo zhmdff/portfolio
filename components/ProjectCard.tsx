@@ -29,13 +29,13 @@ export function ProjectCardSkeleton() {
 }
 
 export default function ProjectCard({ project }: { project: PortfolioListItem }) {
-  const { language } = useLanguage();
+  const { language, href } = useLanguage();
   const projectName = language === "en" ? project.NameEn : project.Name;
   const projectDescription = language === "en" ? project.DescriptionEn : project.Description;
   const [imageLoaded, setImageLoaded] = useState(false);
 
   return (
-    <Link href={`/projects/${project.Slug}`} className="group block space-y-6">
+    <Link href={href(`/projects/${project.Slug}`)} className="group block space-y-6">
       <div className="relative aspect-video overflow-hidden border border-border group-hover:border-foreground/20 transition-colors duration-300 bg-foreground/[0.03]">
         <div className="absolute inset-0 sm:inset-[2.5%] group-hover:inset-0 transition-all duration-500 ease-out overflow-hidden">
           {project.Image && (

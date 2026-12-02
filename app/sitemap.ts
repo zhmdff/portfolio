@@ -1,33 +1,29 @@
 import { MetadataRoute } from "next";
 import { fetchPortfolioList } from "@/lib/portfolio-api";
+import { SITE_URL, localizedPath } from "@/lib/i18n";
 
-const SITE_URL = "https://zhmdff.com";
+// One entry per language for every page, each listing both language versions.
+function entries(path: string, changeFrequency: "monthly" | "weekly", priority: number): MetadataRoute.Sitemap {
+  const languages = { az: SITE_URL + localizedPath("az", path), en: SITE_URL + localizedPath("en", path) };
+  return Object.values(languages).map((url) => ({
+    url,
+    lastModified: new Date(),
+    changeFrequency,
+    priority,
+    alternates: { languages },
+  }));
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticEntries: MetadataRoute.Sitemap = [
-    {
-      url: SITE_URL,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 1,
-    },
-    {
-      url: `${SITE_URL}/projects`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
+  const staticEntries = [
+    ...entries("/", "monthly", 1),
+    ...entries("/about", "monthly", 0.9),
+    ...entries("/projects", "weekly", 0.9),
   ];
 
   try {
     const projects = await fetchPortfolioList();
-    const projectEntries: MetadataRoute.Sitemap = projects.map((p) => ({
-      url: `${SITE_URL}/projects/${p.Slug}`,
-      lastModified: new Date(),
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-    }));
-    return [...staticEntries, ...projectEntries];
+    return [...staticEntries, ...projects.flatMap((p) => entries(`/projects/${p.Slug}`, "monthly", 0.8))];
   } catch {
     return staticEntries;
   }

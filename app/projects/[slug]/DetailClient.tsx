@@ -7,7 +7,7 @@ import { translations } from "@/lib/translations";
 import { imageUrl, PortfolioDetail } from "@/lib/portfolio-api";
 
 export default function DetailClient({ project, downloadHref }: { project: PortfolioDetail; downloadHref: string }) {
-  const { language } = useLanguage();
+  const { language, href } = useLanguage();
   const t = translations[language];
   const name = language === "en" ? project.NameEn : project.Name;
   const subtitle = language === "en" ? project.SubtitleEn : project.Subtitle;
@@ -16,7 +16,7 @@ export default function DetailClient({ project, downloadHref }: { project: Portf
 
   return (
     <div className="max-w-4xl mx-auto p-8 sm:p-16 space-y-8">
-      <Link href="/projects" className="text-[10px] uppercase tracking-widest opacity-60 hover:opacity-100">
+      <Link href={href("/projects")} className="text-[10px] uppercase tracking-widest opacity-60 hover:opacity-100">
         &larr; {t.back_to_home}
       </Link>
 
