@@ -1,6 +1,6 @@
 import type { AuthFetchOptions } from "@zhmdff/auth-react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080").replace(/\/+$/, "");
 
 // Matches useAuth().fetch's signature — auto-injects Authorization, retries once
 // on 401 via refresh, and (per the package's internals) auto-JSON-stringifies
@@ -121,6 +121,7 @@ let portfolioListCache: { data: PortfolioListItem[]; expiresAt: number } | null 
 let portfolioListInflight: Promise<PortfolioListItem[]> | null = null;
 
 export function getCachedPortfolioList(): PortfolioListItem[] | null {
+  if (typeof window === "undefined") return null;
   if (portfolioListCache && portfolioListCache.expiresAt > Date.now()) {
     return portfolioListCache.data;
   }
@@ -130,9 +131,27 @@ export function getCachedPortfolioList(): PortfolioListItem[] | null {
 export function invalidatePortfolioCache(): void {
   portfolioListCache = null;
   portfolioListInflight = null;
+  delete pinnedMem.web;
+  delete pinnedMem.software;
+  delete pinnedMem.package;
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.removeItem("pinned:web");
+      window.sessionStorage.removeItem("pinned:software");
+      window.sessionStorage.removeItem("pinned:package");
+    } catch {
+      // ignore storage errors
+    }
+  }
 }
 
 export async function fetchPortfolioList(): Promise<PortfolioListItem[]> {
+  if (typeof window === "undefined") {
+    const res = await fetch(`${API_URL}/api/portfolio`, { next: { tags: ["portfolio"], revalidate: 300 } });
+    if (!res.ok) throw new Error("Failed to fetch portfolio list");
+    return (await res.json()) as PortfolioListItem[];
+  }
+
   const cached = getCachedPortfolioList();
   if (cached) return cached;
   if (portfolioListInflight) return portfolioListInflight;
