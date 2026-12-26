@@ -10,6 +10,8 @@
 
   --color-border: color-mix(in srgb, var(--foreground) 15%, transparent);
   --color-muted: color-mix(in srgb, var(--foreground) 60%, transparent);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
 }
 
 :root {
@@ -20,6 +22,8 @@
   /* Subtle base */
   /* Slightly increased for visibility */
   --section-bg: rgba(255, 255, 255, 0.7);
+  --error: #b91c1c;
+  --warning: #b45309;
 }
 
 .dark {
@@ -29,6 +33,8 @@
   --grid-color: rgba(255, 255, 255, 0.03);
   /* Subtle base */
   --section-bg: rgba(255, 255, 255, 0.03);
+  --error: #f87171;
+  --warning: #fbbf24;
 }
 
 body {
