@@ -101,6 +101,9 @@ export default function AdminPortfolioListPage() {
   const [pinnedSoftwareCount, setPinnedSoftwareCount] = useState(0);
   const [pinnedPackageCount, setPinnedPackageCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [visibilityFilter, setVisibilityFilter] = useState<"all" | "visible" | "hidden">("all");
+  const [kindFilter, setKindFilter] = useState<"All" | "Web" | "Software" | "Package">("All");
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
@@ -112,6 +115,19 @@ export default function AdminPortfolioListPage() {
   const [importErrorsList, setImportErrorsList] = useState<string[]>([]);
 
   const preview = useMemo(() => parseImportPreview(importText), [importText]);
+  const isFiltered = visibilityFilter !== "all" || kindFilter !== "All";
+  const visibleCount = useMemo(() => items.filter((item) => item.Published).length, [items]);
+  const hiddenCount = items.length - visibleCount;
+  const filteredItems = useMemo(
+    () =>
+      items.filter((item) => {
+        if (visibilityFilter === "visible" && !item.Published) return false;
+        if (visibilityFilter === "hidden" && item.Published) return false;
+        if (kindFilter !== "All" && item.Kind !== kindFilter) return false;
+        return true;
+      }),
+    [items, visibilityFilter, kindFilter]
+  );
 
   const load = async () => {
     setLoading(true);
@@ -140,29 +156,34 @@ export default function AdminPortfolioListPage() {
   };
 
   const handleTogglePublished = async (item: PortfolioAdminItem) => {
-    await updatePortfolioItem(authFetch, item.Id, {
-      Slug: item.Slug,
-      Published: !item.Published,
-      PinnedWeb: item.PinnedWeb,
-      PinnedSoftware: item.PinnedSoftware,
-      PinnedPackage: item.PinnedPackage,
-      Name: item.Name,
-      NameEn: item.NameEn,
-      Subtitle: item.Subtitle,
-      SubtitleEn: item.SubtitleEn,
-      Description: item.Description,
-      DescriptionEn: item.DescriptionEn,
-      TechnicalDetails: item.TechnicalDetails,
-      TechnicalDetailsEn: item.TechnicalDetailsEn,
-      Tags: item.Tags,
-      Url: item.Url,
-      GithubUrl: item.GithubUrl,
-      Version: item.Version,
-      Platform: item.Platform,
-      Kind: item.Kind,
-      DownloadLinks: item.DownloadLinks ?? [],
-    });
-    await load();
+    setTogglingId(item.Id);
+    try {
+      await updatePortfolioItem(authFetch, item.Id, {
+        Slug: item.Slug,
+        Published: !item.Published,
+        PinnedWeb: item.PinnedWeb,
+        PinnedSoftware: item.PinnedSoftware,
+        PinnedPackage: item.PinnedPackage,
+        Name: item.Name,
+        NameEn: item.NameEn,
+        Subtitle: item.Subtitle,
+        SubtitleEn: item.SubtitleEn,
+        Description: item.Description,
+        DescriptionEn: item.DescriptionEn,
+        TechnicalDetails: item.TechnicalDetails,
+        TechnicalDetailsEn: item.TechnicalDetailsEn,
+        Tags: item.Tags,
+        Url: item.Url,
+        GithubUrl: item.GithubUrl,
+        Version: item.Version,
+        Platform: item.Platform,
+        Kind: item.Kind,
+        DownloadLinks: item.DownloadLinks ?? [],
+      });
+      await load();
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleTogglePin = async (item: PortfolioAdminItem, type: "web" | "software" | "package") => {
@@ -430,6 +451,47 @@ export default function AdminPortfolioListPage() {
         </div>
       </div>
 
+      {/* Visibility & Kind filters */}
+      <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {([
+            { value: "all", label: "All", count: items.length },
+            { value: "visible", label: "Visible", count: visibleCount },
+            { value: "hidden", label: "Hidden", count: hiddenCount },
+          ] as const).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setVisibilityFilter(opt.value)}
+              className={`border px-3 py-1.5 uppercase tracking-widest transition-colors cursor-pointer ${
+                visibilityFilter === opt.value
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-foreground/20 opacity-70 hover:opacity-100 hover:border-foreground/50"
+              }`}
+            >
+              {opt.label} <span className="font-mono opacity-80">({opt.count})</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(["All", "Web", "Software", "Package"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => setKindFilter(kind)}
+              className={`border px-3 py-1.5 uppercase tracking-widest transition-colors cursor-pointer ${
+                kindFilter === kind
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-foreground/20 opacity-70 hover:opacity-100 hover:border-foreground/50"
+              }`}
+            >
+              {kind}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -446,118 +508,149 @@ export default function AdminPortfolioListPage() {
             </tr>
           </thead>
           <tbody>
-            {items.map((item, index) => (
-              <tr key={item.Id} className="border-b border-foreground/5 hover:bg-foreground/[0.02] transition-colors">
-                <td className="py-3">
-                  <div className="font-medium">{item.NameEn || item.Name}</div>
-                  <div className="text-xs opacity-40 font-mono">/{item.Slug}</div>
-                </td>
-                <td>
-                  <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 border border-foreground/20">
-                    {item.Kind || (item.FileName ? "Software" : "Web")}
-                  </span>
-                </td>
-                <td>
-                  <button
-                    onClick={() => handleTogglePublished(item)}
-                    className={`text-xs px-2 py-1 rounded transition-colors ${
-                      item.Published
-                        ? "bg-foreground/10 hover:bg-foreground/20"
-                        : "opacity-40 hover:opacity-100 line-through"
-                    }`}
-                  >
-                    {item.Published ? "Published" : "Draft"}
-                  </button>
-                </td>
-                <td>
-                  <button
-                    onClick={() => handleTogglePin(item, "web")}
-                    title={item.PinnedWeb ? "Unpin from Web Showcase" : "Pin to Web Showcase"}
-                    className={`text-xs px-2 py-1 border transition-colors ${
-                      item.PinnedWeb
-                        ? "border-foreground bg-foreground text-background font-medium"
-                        : "border-foreground/20 opacity-50 hover:opacity-100"
-                    }`}
-                  >
-                    {item.PinnedWeb ? "★ Pinned" : "☆ Pin"}
-                  </button>
-                </td>
-                <td>
-                  <button
-                    onClick={() => handleTogglePin(item, "software")}
-                    title={item.PinnedSoftware ? "Unpin from Software Showcase" : "Pin to Software Showcase"}
-                    className={`text-xs px-2 py-1 border transition-colors ${
-                      item.PinnedSoftware
-                        ? "border-foreground bg-foreground text-background font-medium"
-                        : "border-foreground/20 opacity-50 hover:opacity-100"
-                    }`}
-                  >
-                    {item.PinnedSoftware ? "★ Pinned" : "☆ Pin"}
-                  </button>
-                </td>
-                <td>
-                  <button
-                    onClick={() => handleTogglePin(item, "package")}
-                    title={item.PinnedPackage ? "Unpin from Packages Showcase" : "Pin to Packages Showcase"}
-                    className={`text-xs px-2 py-1 border transition-colors ${
-                      item.PinnedPackage
-                        ? "border-foreground bg-foreground text-background font-medium"
-                        : "border-foreground/20 opacity-50 hover:opacity-100"
-                    }`}
-                  >
-                    {item.PinnedPackage ? "★ Pinned" : "☆ Pin"}
-                  </button>
-                </td>
-                <td>
-                  <div className="flex items-center gap-2">
-                    {item.Url && (
-                      <a
-                        href={item.Url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs underline opacity-60 hover:opacity-100"
-                        title={item.Url}
-                      >
-                        Demo
-                      </a>
-                    )}
-                    {item.GithubUrl && (
-                      <a
-                        href={item.GithubUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs underline opacity-60 hover:opacity-100 flex items-center gap-1"
-                        title={item.GithubUrl}
-                      >
-                        GitHub
-                      </a>
-                    )}
-                    {!item.Url && !item.GithubUrl && <span className="text-xs opacity-20">—</span>}
-                  </div>
-                </td>
-                <td>
-                  <span className="text-xs font-mono opacity-70">
-                    {item.DownloadCount}
-                    {item.FileName && ` (${item.FileName})`}
-                    {item.DownloadLinks && item.DownloadLinks.length > 0 && ` +${item.DownloadLinks.length} urls`}
-                  </span>
-                </td>
-                <td className="flex gap-2 py-3 justify-end items-center">
-                  <button onClick={() => move(index, -1)} disabled={index === 0} className="disabled:opacity-20 px-1 hover:opacity-100">
-                    ↑
-                  </button>
-                  <button onClick={() => move(index, 1)} disabled={index === items.length - 1} className="disabled:opacity-20 px-1 hover:opacity-100">
-                    ↓
-                  </button>
-                  <Link href={`/admin/portfolio/${item.Id}/edit`} className="text-xs underline opacity-80 hover:opacity-100 ml-2">
-                    Edit
-                  </Link>
-                  <button onClick={() => handleDelete(item.Id)} className="text-xs text-red-500 underline ml-2">
-                    Delete
-                  </button>
+            {filteredItems.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="py-8 text-center text-xs uppercase tracking-widest opacity-50">
+                  No portfolio items match the current filters.
                 </td>
               </tr>
-            ))}
+            ) : (
+              filteredItems.map((item, index) => (
+                <tr
+                  key={item.Id}
+                  className={`border-b border-foreground/5 hover:bg-foreground/[0.02] transition-colors ${
+                    !item.Published ? "opacity-55" : ""
+                  }`}
+                >
+                  <td className="py-3">
+                    <div className="font-medium">{item.NameEn || item.Name}</div>
+                    <div className="text-xs opacity-40 font-mono">/{item.Slug}</div>
+                  </td>
+                  <td>
+                    <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 border border-foreground/20">
+                      {item.Kind || (item.FileName ? "Software" : "Web")}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      className={`text-xs px-2 py-1 border ${
+                        item.Published
+                          ? "border-foreground/20 bg-foreground/10"
+                          : "border-foreground/10 opacity-60 line-through"
+                      }`}
+                    >
+                      {item.Published ? "Visible" : "Hidden"}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      onClick={() => handleTogglePin(item, "web")}
+                      title={item.PinnedWeb ? "Unpin from Web Showcase" : "Pin to Web Showcase"}
+                      className={`text-xs px-2 py-1 border transition-colors ${
+                        item.PinnedWeb
+                          ? "border-foreground bg-foreground text-background font-medium"
+                          : "border-foreground/20 opacity-50 hover:opacity-100"
+                      }`}
+                    >
+                      {item.PinnedWeb ? "★ Pinned" : "☆ Pin"}
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      onClick={() => handleTogglePin(item, "software")}
+                      title={item.PinnedSoftware ? "Unpin from Software Showcase" : "Pin to Software Showcase"}
+                      className={`text-xs px-2 py-1 border transition-colors ${
+                        item.PinnedSoftware
+                          ? "border-foreground bg-foreground text-background font-medium"
+                          : "border-foreground/20 opacity-50 hover:opacity-100"
+                      }`}
+                    >
+                      {item.PinnedSoftware ? "★ Pinned" : "☆ Pin"}
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      onClick={() => handleTogglePin(item, "package")}
+                      title={item.PinnedPackage ? "Unpin from Packages Showcase" : "Pin to Packages Showcase"}
+                      className={`text-xs px-2 py-1 border transition-colors ${
+                        item.PinnedPackage
+                          ? "border-foreground bg-foreground text-background font-medium"
+                          : "border-foreground/20 opacity-50 hover:opacity-100"
+                      }`}
+                    >
+                      {item.PinnedPackage ? "★ Pinned" : "☆ Pin"}
+                    </button>
+                  </td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      {item.Url && (
+                        <a
+                          href={item.Url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs underline opacity-60 hover:opacity-100"
+                          title={item.Url}
+                        >
+                          Demo
+                        </a>
+                      )}
+                      {item.GithubUrl && (
+                        <a
+                          href={item.GithubUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs underline opacity-60 hover:opacity-100 flex items-center gap-1"
+                          title={item.GithubUrl}
+                        >
+                          GitHub
+                        </a>
+                      )}
+                      {!item.Url && !item.GithubUrl && <span className="text-xs opacity-20">—</span>}
+                    </div>
+                  </td>
+                  <td>
+                    <span className="text-xs font-mono opacity-70">
+                      {item.DownloadCount}
+                      {item.FileName && ` (${item.FileName})`}
+                      {item.DownloadLinks && item.DownloadLinks.length > 0 && ` +${item.DownloadLinks.length} urls`}
+                    </span>
+                  </td>
+                  <td className="flex gap-2 py-3 justify-end items-center">
+                    <button
+                      onClick={() => move(index, -1)}
+                      disabled={isFiltered || index === 0}
+                      title={isFiltered ? "Clear filters to reorder" : "Move up"}
+                      className="disabled:opacity-20 px-1 hover:opacity-100"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      onClick={() => move(index, 1)}
+                      disabled={isFiltered || index === filteredItems.length - 1}
+                      title={isFiltered ? "Clear filters to reorder" : "Move down"}
+                      className="disabled:opacity-20 px-1 hover:opacity-100"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePublished(item)}
+                      disabled={togglingId === item.Id}
+                      title={item.Published ? "Hide from public site" : "Show on public site"}
+                      className="text-xs border border-foreground/20 px-2.5 py-1 hover:border-foreground hover:bg-foreground hover:text-background transition-colors disabled:opacity-40 cursor-pointer ml-2"
+                    >
+                      {togglingId === item.Id ? "..." : item.Published ? "Hide" : "Show"}
+                    </button>
+                    <Link href={`/admin/portfolio/${item.Id}/edit`} className="text-xs underline opacity-80 hover:opacity-100 ml-1">
+                      Edit
+                    </Link>
+                    <button onClick={() => handleDelete(item.Id)} className="text-xs text-red-500 underline ml-1">
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

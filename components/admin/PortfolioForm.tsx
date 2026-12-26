@@ -136,7 +136,7 @@ export default function PortfolioForm({ initialValues, onSubmit, submitLabel, is
             onChange={(e) => set("Published", e.target.checked)}
             className="rounded"
           />
-          Published
+          Visible on public site (Published)
         </label>
         <label className="flex items-center gap-2 text-sm cursor-pointer">
           <input
