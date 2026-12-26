@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@zhmdff/auth-react";
 import {
@@ -9,16 +9,109 @@ import {
   reorderPortfolioItems,
   updatePortfolioItem,
   pinPortfolioItem,
+  exportPortfolioJson,
+  importPortfolioJson,
+  ImportPortfolioResult,
   PortfolioAdminItem,
 } from "@/lib/portfolio-api";
 import AdminHeader from "@/components/admin/AdminHeader";
+
+interface ParsedPreview {
+  payload: unknown;
+  total: number;
+  webCount: number;
+  softwareCount: number;
+  packageCount: number;
+  embeddedDeleteMissing?: boolean;
+  error?: string;
+}
+
+function parseImportPreview(raw: string): ParsedPreview | null {
+  if (!raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    let list: unknown[] | null = null;
+    let embeddedDeleteMissing: boolean | undefined;
+
+    if (Array.isArray(parsed)) {
+      list = parsed;
+    } else if (parsed && typeof parsed === "object") {
+      const obj = parsed as Record<string, unknown>;
+      const itemsKey = Object.keys(obj).find((k) => k.toLowerCase() === "items");
+      const deleteKey = Object.keys(obj).find((k) => k.toLowerCase() === "deletemissing");
+      if (itemsKey && Array.isArray(obj[itemsKey])) {
+        list = obj[itemsKey] as unknown[];
+      }
+      if (deleteKey && typeof obj[deleteKey] === "boolean") {
+        embeddedDeleteMissing = obj[deleteKey] as boolean;
+      }
+    }
+
+    if (!list) {
+      return {
+        payload: null,
+        total: 0,
+        webCount: 0,
+        softwareCount: 0,
+        packageCount: 0,
+        error: "Expected a JSON array of items or an object with an 'Items' array.",
+      };
+    }
+
+    let webCount = 0;
+    let softwareCount = 0;
+    let packageCount = 0;
+    for (const entry of list) {
+      if (entry && typeof entry === "object") {
+        const obj = entry as Record<string, unknown>;
+        const kindKey = Object.keys(obj).find((k) => k.toLowerCase() === "kind");
+        const kindVal = kindKey ? String(obj[kindKey] ?? "Web").toLowerCase() : "web";
+        if (kindVal === "software") softwareCount++;
+        else if (kindVal === "package") packageCount++;
+        else webCount++;
+      } else {
+        webCount++;
+      }
+    }
+
+    return {
+      payload: parsed,
+      total: list.length,
+      webCount,
+      softwareCount,
+      packageCount,
+      embeddedDeleteMissing,
+    };
+  } catch (err) {
+    return {
+      payload: null,
+      total: 0,
+      webCount: 0,
+      softwareCount: 0,
+      packageCount: 0,
+      error: err instanceof Error ? err.message : "Invalid JSON.",
+    };
+  }
+}
 
 export default function AdminPortfolioListPage() {
   const { fetch: authFetch } = useAuth();
   const [items, setItems] = useState<PortfolioAdminItem[]>([]);
   const [pinnedWebCount, setPinnedWebCount] = useState(0);
   const [pinnedSoftwareCount, setPinnedSoftwareCount] = useState(0);
+  const [pinnedPackageCount, setPinnedPackageCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [deleteMissing, setDeleteMissing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportPortfolioResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importErrorsList, setImportErrorsList] = useState<string[]>([]);
+
+  const preview = useMemo(() => parseImportPreview(importText), [importText]);
 
   const load = async () => {
     setLoading(true);
@@ -27,6 +120,7 @@ export default function AdminPortfolioListPage() {
       setItems(res.Items);
       setPinnedWebCount(res.PinnedWebCount);
       setPinnedSoftwareCount(res.PinnedSoftwareCount);
+      setPinnedPackageCount(res.PinnedPackageCount ?? 0);
     } catch (e) {
       console.error("Failed to load portfolio items", e);
     } finally {
@@ -51,6 +145,7 @@ export default function AdminPortfolioListPage() {
       Published: !item.Published,
       PinnedWeb: item.PinnedWeb,
       PinnedSoftware: item.PinnedSoftware,
+      PinnedPackage: item.PinnedPackage,
       Name: item.Name,
       NameEn: item.NameEn,
       Subtitle: item.Subtitle,
@@ -70,9 +165,10 @@ export default function AdminPortfolioListPage() {
     await load();
   };
 
-  const handleTogglePin = async (item: PortfolioAdminItem, type: "web" | "software") => {
+  const handleTogglePin = async (item: PortfolioAdminItem, type: "web" | "software" | "package") => {
     const nextWeb = type === "web" ? !item.PinnedWeb : item.PinnedWeb;
     const nextSoft = type === "software" ? !item.PinnedSoftware : item.PinnedSoftware;
+    const nextPkg = type === "package" ? !item.PinnedPackage : item.PinnedPackage;
 
     if (type === "web" && nextWeb && pinnedWebCount >= 3) {
       if (!confirm("3 Web items are already pinned. Pinning this will mean more than 3 are pinned (only 3 will show on showcase). Proceed?")) {
@@ -84,9 +180,80 @@ export default function AdminPortfolioListPage() {
         return;
       }
     }
+    if (type === "package" && nextPkg && pinnedPackageCount >= 3) {
+      if (!confirm("3 Package items are already pinned. Pinning this will mean more than 3 are pinned (only 3 will show on showcase). Proceed?")) {
+        return;
+      }
+    }
 
-    await pinPortfolioItem(authFetch, item.Id, nextWeb, nextSoft);
+    await pinPortfolioItem(authFetch, item.Id, nextWeb, nextSoft, nextPkg);
     await load();
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const data = await exportPortfolioJson(authFetch);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "portfolio-items.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to export JSON.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportResult(null);
+    setImportError(null);
+    setImportErrorsList([]);
+    try {
+      const text = await file.text();
+      setImportText(text);
+    } catch {
+      setImportError("Could not read the selected file.");
+    }
+  };
+
+  const handleRunImport = async () => {
+    if (!preview || preview.error || preview.payload === null) return;
+
+    if (deleteMissing) {
+      if (
+        !confirm(
+          "Replace mode is enabled. Any existing portfolio items whose slugs are not in this JSON will be permanently deleted (along with their uploaded files). Continue?"
+        )
+      ) {
+        return;
+      }
+    }
+
+    setImporting(true);
+    setImportResult(null);
+    setImportError(null);
+    setImportErrorsList([]);
+    try {
+      const result = await importPortfolioJson(authFetch, preview.payload, deleteMissing);
+      setImportResult(result);
+      await load();
+    } catch (err) {
+      const maybeObj = err as Error & { errors?: string[] };
+      setImportError(maybeObj instanceof Error ? maybeObj.message : "Import failed.");
+      if (Array.isArray(maybeObj?.errors)) {
+        setImportErrorsList(maybeObj.errors);
+      }
+    } finally {
+      setImporting(false);
+    }
   };
 
   const move = async (index: number, direction: -1 | 1) => {
@@ -110,27 +277,156 @@ export default function AdminPortfolioListPage() {
       <AdminHeader
         title="Portfolio Items"
         actions={
-          <Link href="/admin/portfolio/new" className="btn-geometric px-4 py-2 text-xs uppercase tracking-widest">
-            + New Item
-          </Link>
+          <div className="flex items-center flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={exporting}
+              className="border border-foreground/20 px-4 py-2 text-xs uppercase tracking-widest hover:border-foreground hover:bg-foreground hover:text-background transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              {exporting ? "Exporting..." : "Export JSON"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportOpen((prev) => !prev)}
+              className={`border px-4 py-2 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
+                importOpen
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-foreground/20 hover:border-foreground hover:bg-foreground hover:text-background"
+              }`}
+            >
+              Import JSON
+            </button>
+            <Link href="/admin/portfolio/new" className="btn-geometric px-4 py-2 text-xs uppercase tracking-widest">
+              + New Item
+            </Link>
+          </div>
         }
       />
+
+      {importOpen && (
+        <section className="border border-foreground/20 bg-background p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs uppercase tracking-widest font-medium">Bulk JSON Import</h2>
+              <p className="text-xs opacity-60 mt-1">
+                Upserts items by slug in a single transaction. Existing cover images, uploaded files, and download counts are preserved on matching slugs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImportOpen(false)}
+              className="text-xs uppercase tracking-widest opacity-50 hover:opacity-100 cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs uppercase tracking-widest opacity-60">
+              Select JSON file
+            </label>
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileSelected}
+              className="block w-full text-xs border border-foreground/20 px-3 py-2 bg-transparent cursor-pointer"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs uppercase tracking-widest opacity-60">
+              Or paste / edit JSON
+            </label>
+            <textarea
+              value={importText}
+              onChange={(e) => {
+                setImportText(e.target.value);
+                setImportResult(null);
+                setImportError(null);
+                setImportErrorsList([]);
+              }}
+              rows={10}
+              placeholder='[ { "Slug": "my-project", "Kind": "Web", ... } ]'
+              className="w-full border border-foreground/20 bg-transparent px-3 py-2 text-xs font-mono focus:outline-none focus:border-foreground/60 transition-colors"
+            />
+          </div>
+
+          {preview && (
+            <div className="text-xs border border-foreground/10 px-3 py-2">
+              {preview.error ? (
+                <span className="text-foreground font-medium">Parse error: {preview.error}</span>
+              ) : (
+                <span className="opacity-80 font-mono">
+                  Ready: {preview.total} item{preview.total === 1 ? "" : "s"} — Web: {preview.webCount}, Software: {preview.softwareCount}, Package: {preview.packageCount}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-foreground/10">
+            <label className="flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deleteMissing}
+                onChange={(e) => setDeleteMissing(e.target.checked)}
+              />
+              <span>Replace mode (delete existing items not in JSON)</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={handleRunImport}
+              disabled={importing || !preview || !!preview.error || preview.total === 0}
+              className="btn-geometric px-6 py-2.5 text-xs uppercase tracking-widest disabled:opacity-40 cursor-pointer"
+            >
+              {importing ? "Importing..." : "Run Import"}
+            </button>
+          </div>
+
+          {importResult && (
+            <div className="border border-foreground/30 bg-foreground/5 px-4 py-3 text-xs font-mono">
+              Created: {importResult.Created} · Updated: {importResult.Updated} · Deleted: {importResult.Deleted} · Total: {importResult.Total}
+            </div>
+          )}
+
+          {importError && (
+            <div className="border border-foreground/40 bg-foreground/5 px-4 py-3 text-xs space-y-1">
+              <div className="font-medium">Import error: {importError}</div>
+              {importErrorsList.length > 1 && (
+                <ul className="list-disc pl-5 space-y-0.5 opacity-80 font-mono">
+                  {importErrorsList.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Pin count status & warnings */}
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <div className="border border-foreground/10 px-3 py-1.5 flex items-center gap-2">
           <span className="opacity-60">Pinned Web:</span>
-          <span className={`font-mono font-medium ${pinnedWebCount >= 3 ? "text-amber-500" : ""}`}>
+          <span className={`font-mono font-medium ${pinnedWebCount > 3 ? "underline" : ""}`}>
             {pinnedWebCount}/3
           </span>
-          {pinnedWebCount >= 3 && <span className="text-amber-500">⚠ Max capacity</span>}
+          {pinnedWebCount >= 3 && <span className="opacity-70">⚠ Max capacity</span>}
         </div>
         <div className="border border-foreground/10 px-3 py-1.5 flex items-center gap-2">
           <span className="opacity-60">Pinned Software:</span>
-          <span className={`font-mono font-medium ${pinnedSoftwareCount >= 3 ? "text-amber-500" : ""}`}>
+          <span className={`font-mono font-medium ${pinnedSoftwareCount > 3 ? "underline" : ""}`}>
             {pinnedSoftwareCount}/3
           </span>
-          {pinnedSoftwareCount >= 3 && <span className="text-amber-500">⚠ Max capacity</span>}
+          {pinnedSoftwareCount >= 3 && <span className="opacity-70">⚠ Max capacity</span>}
+        </div>
+        <div className="border border-foreground/10 px-3 py-1.5 flex items-center gap-2">
+          <span className="opacity-60">Pinned Package:</span>
+          <span className={`font-mono font-medium ${pinnedPackageCount > 3 ? "underline" : ""}`}>
+            {pinnedPackageCount}/3
+          </span>
+          {pinnedPackageCount >= 3 && <span className="opacity-70">⚠ Max capacity</span>}
         </div>
       </div>
 
@@ -143,6 +439,7 @@ export default function AdminPortfolioListPage() {
               <th>Status</th>
               <th>Pin Web</th>
               <th>Pin Soft</th>
+              <th>Pin Pkg</th>
               <th>Links</th>
               <th>Downloads</th>
               <th className="text-right">Actions</th>
@@ -196,6 +493,19 @@ export default function AdminPortfolioListPage() {
                     }`}
                   >
                     {item.PinnedSoftware ? "★ Pinned" : "☆ Pin"}
+                  </button>
+                </td>
+                <td>
+                  <button
+                    onClick={() => handleTogglePin(item, "package")}
+                    title={item.PinnedPackage ? "Unpin from Packages Showcase" : "Pin to Packages Showcase"}
+                    className={`text-xs px-2 py-1 border transition-colors ${
+                      item.PinnedPackage
+                        ? "border-foreground bg-foreground text-background font-medium"
+                        : "border-foreground/20 opacity-50 hover:opacity-100"
+                    }`}
+                  >
+                    {item.PinnedPackage ? "★ Pinned" : "☆ Pin"}
                   </button>
                 </td>
                 <td>

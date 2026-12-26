@@ -8,6 +8,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 // Content-Type header, so it works for both CRUD and multipart uploads.
 export type AuthFetch = <T = unknown>(endpoint: string, options?: AuthFetchOptions) => Promise<T>;
 
+export type PortfolioKind = "Web" | "Software" | "Package";
+
 export interface DownloadLink {
   Name: string;
   Url: string;
@@ -29,7 +31,8 @@ export interface PortfolioListItem {
   HasDownload: boolean;
   PinnedWeb: boolean;
   PinnedSoftware: boolean;
-  Kind: "Web" | "Software";
+  PinnedPackage: boolean;
+  Kind: PortfolioKind;
   DownloadLinks: DownloadLink[];
 }
 
@@ -52,7 +55,7 @@ export interface PortfolioDetail {
   Platform: string | null;
   FileName: string | null;
   DownloadCount: number;
-  Kind: "Web" | "Software";
+  Kind: PortfolioKind;
   DownloadLinks: DownloadLink[];
 }
 
@@ -61,6 +64,7 @@ export interface PortfolioAdminItem extends Omit<PortfolioDetail, "DownloadCount
   Published: boolean;
   PinnedWeb: boolean;
   PinnedSoftware: boolean;
+  PinnedPackage: boolean;
   DownloadCount: number;
 }
 
@@ -69,6 +73,7 @@ export interface UpsertPortfolioItemRequest {
   Published: boolean;
   PinnedWeb: boolean;
   PinnedSoftware: boolean;
+  PinnedPackage: boolean;
   Name: string;
   NameEn: string;
   Subtitle: string | null;
@@ -82,7 +87,7 @@ export interface UpsertPortfolioItemRequest {
   GithubUrl: string | null;
   Version: string | null;
   Platform: string | null;
-  Kind: "Web" | "Software";
+  Kind: PortfolioKind;
   DownloadLinks: DownloadLink[];
 }
 
@@ -95,6 +100,15 @@ export interface AdminPortfolioListResponse {
   Items: PortfolioAdminItem[];
   PinnedWebCount: number;
   PinnedSoftwareCount: number;
+  PinnedPackageCount: number;
+}
+
+export interface ImportPortfolioResult {
+  Created: number;
+  Updated: number;
+  Deleted: number;
+  Total: number;
+  Items: PortfolioAdminItem[];
 }
 
 // ---------------------------------------------------------------------------
@@ -142,7 +156,7 @@ export async function fetchPortfolioList(): Promise<PortfolioListItem[]> {
 // Pinned items for homepage showcases — no long-term cache (small endpoint)
 // ---------------------------------------------------------------------------
 
-type PinnedKind = "web" | "software";
+type PinnedKind = "web" | "software" | "package";
 
 const pinnedMem: Partial<Record<PinnedKind, PortfolioListItem[]>> = {};
 const pinnedInflight: Partial<Record<PinnedKind, Promise<PortfolioListItem[]>>> = {};
@@ -205,10 +219,11 @@ export async function fetchPinnedPortfolioListServer(kind: PinnedKind): Promise<
   }
 }
 
-// Kick off both requests as soon as this module loads (before hydration/effects).
+// Kick off all three requests as soon as this module loads (before hydration/effects).
 if (typeof window !== "undefined") {
   fetchPinnedPortfolioList("web").catch(() => {});
   fetchPinnedPortfolioList("software").catch(() => {});
+  fetchPinnedPortfolioList("package").catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
@@ -335,12 +350,30 @@ export async function pinPortfolioItem(
   authFetch: AuthFetch,
   id: number,
   pinnedWeb: boolean,
-  pinnedSoftware: boolean
+  pinnedSoftware: boolean,
+  pinnedPackage: boolean
 ): Promise<PortfolioAdminItem> {
   const result = await authFetch<PortfolioAdminItem>(`/api/admin/portfolio/${id}/pin`, {
     method: "PATCH",
-    body: { PinnedWeb: pinnedWeb, PinnedSoftware: pinnedSoftware },
+    body: { PinnedWeb: pinnedWeb, PinnedSoftware: pinnedSoftware, PinnedPackage: pinnedPackage },
   });
+  await triggerRevalidation();
+  return result;
+}
+
+export async function exportPortfolioJson(authFetch: AuthFetch): Promise<unknown[]> {
+  return authFetch<unknown[]>("/api/admin/portfolio/export");
+}
+
+export async function importPortfolioJson(
+  authFetch: AuthFetch,
+  payload: unknown,
+  deleteMissing = false
+): Promise<ImportPortfolioResult> {
+  const result = await authFetch<ImportPortfolioResult>(
+    `/api/admin/portfolio/import?deleteMissing=${deleteMissing}`,
+    { method: "POST", body: payload }
+  );
   await triggerRevalidation();
   return result;
 }

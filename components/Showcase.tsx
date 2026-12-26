@@ -8,7 +8,7 @@ import { translations } from "@/lib/translations";
 import Link from "next/link";
 import RevealOnScroll from "@/components/RevealOnScroll";
 
-type ShowcaseKind = "web" | "software";
+type ShowcaseKind = "web" | "software" | "package";
 
 interface ShowcaseSectionProps {
   kind: ShowcaseKind;
@@ -109,6 +109,20 @@ export function SoftwareShowcase({ initial }: { initial: PortfolioListItem[] | n
       title={t.software_title}
       viewAllLabel={t.view_all_projects}
       id="software"
+      initial={initial}
+    />
+  );
+}
+
+export function PackagesShowcase({ initial }: { initial: PortfolioListItem[] | null }) {
+  const { language } = useLanguage();
+  const t = translations[language];
+  return (
+    <ShowcaseSection
+      kind="package"
+      title={t.packages_title}
+      viewAllLabel={t.view_all_projects}
+      id="packages"
       initial={initial}
     />
   );

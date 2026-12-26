@@ -17,9 +17,16 @@ export function homeMetadata(lang: Language): Metadata {
 }
 
 export default async function HomePage() {
-  const [webProjects, softwareProjects] = await Promise.all([
+  const [webProjects, softwareProjects, packageProjects] = await Promise.all([
     fetchPinnedPortfolioListServer("web"),
     fetchPinnedPortfolioListServer("software"),
+    fetchPinnedPortfolioListServer("package"),
   ]);
-  return <HomeClient webProjects={webProjects} softwareProjects={softwareProjects} />;
+  return (
+    <HomeClient
+      webProjects={webProjects}
+      softwareProjects={softwareProjects}
+      packageProjects={packageProjects}
+    />
+  );
 }

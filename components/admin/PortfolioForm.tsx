@@ -21,6 +21,7 @@ function toRequest(v: Partial<PortfolioAdminItem>): UpsertPortfolioItemRequest {
     Published: v.Published ?? false,
     PinnedWeb: v.PinnedWeb ?? false,
     PinnedSoftware: v.PinnedSoftware ?? false,
+    PinnedPackage: v.PinnedPackage ?? false,
     Name: v.Name ?? "",
     NameEn: v.NameEn ?? "",
     Subtitle: v.Subtitle ?? null,
@@ -155,6 +156,15 @@ export default function PortfolioForm({ initialValues, onSubmit, submitLabel, is
           />
           Pinned (Software)
         </label>
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={values.PinnedPackage}
+            onChange={(e) => set("PinnedPackage", e.target.checked)}
+            className="rounded"
+          />
+          Pinned (Package)
+        </label>
       </div>
 
       {/* ── Core (AZ) ──────────────────────────────────────── */}
@@ -165,7 +175,7 @@ export default function PortfolioForm({ initialValues, onSubmit, submitLabel, is
         <div>
           <p className={labelCls}>Kind</p>
           <div className="flex gap-4">
-            {(["Web", "Software"] as const).map((k) => (
+            {(["Web", "Software", "Package"] as const).map((k) => (
               <label key={k} className="flex items-center gap-2 text-sm cursor-pointer">
                 <input
                   type="radio"

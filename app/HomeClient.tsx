@@ -4,7 +4,7 @@ import Link from "next/link";
 // import ControllerArt from "@/components/ControllerArt"; // hidden for now
 import DevArt from "@/components/DevArt";
 import ContactForm from "@/components/ContactForm";
-import { WebShowcase, SoftwareShowcase } from "@/components/Showcase";
+import { WebShowcase, SoftwareShowcase, PackagesShowcase } from "@/components/Showcase";
 import SocialLinks from "@/components/SocialLinks";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -17,9 +17,10 @@ import type { PortfolioListItem } from "@/lib/portfolio-api";
 interface HomeClientProps {
   webProjects: PortfolioListItem[] | null;
   softwareProjects: PortfolioListItem[] | null;
+  packageProjects: PortfolioListItem[] | null;
 }
 
-export default function HomeClient({ webProjects, softwareProjects }: HomeClientProps) {
+export default function HomeClient({ webProjects, softwareProjects, packageProjects }: HomeClientProps) {
   const { language, href } = useLanguage();
   const t = translations[language];
 
@@ -91,6 +92,9 @@ export default function HomeClient({ webProjects, softwareProjects }: HomeClient
 
         {/* Software Showcase */}
         <SoftwareShowcase initial={softwareProjects} />
+
+        {/* Packages Showcase */}
+        <PackagesShowcase initial={packageProjects} />
 
         {/* Tech Stack */}
         <RevealOnScroll delay={0.2}>

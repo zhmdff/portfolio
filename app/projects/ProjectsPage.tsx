@@ -5,8 +5,8 @@ import { localizedAlternates } from "@/lib/i18n";
 import ProjectsClient from "./ProjectsClient";
 
 const SEO: Record<Language, { title: string; description: string }> = {
-  az: { title: "Layihələr", description: "Mahmud Əhmədovun (zhmdff) web və proqram təminatı layihələri." },
-  en: { title: "Projects", description: "Web and software projects by Mahmud Ahmadov (zhmdff)." },
+  az: { title: "Layihələr", description: "Mahmud Əhmədovun (zhmdff) web, proqram təminatı və paket layihələri." },
+  en: { title: "Projects", description: "Web, software, and package projects by Mahmud Ahmadov (zhmdff)." },
 };
 
 export function projectsMetadata(lang: Language): Metadata {
