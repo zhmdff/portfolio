@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { imageUrl, PortfolioListItem } from "@/lib/portfolio-api";
 
@@ -33,14 +33,22 @@ export default function ProjectCard({ project }: { project: PortfolioListItem })
   const projectName = language === "en" ? project.NameEn : project.Name;
   const projectDescription = language === "en" ? project.DescriptionEn : project.Description;
   const [imageLoaded, setImageLoaded] = useState(false);
+  const src = imageUrl(project.Image);
+
+  const handleImageRef = useCallback((img: HTMLImageElement | null) => {
+    if (img && img.complete && img.naturalWidth > 0) {
+      setImageLoaded(true);
+    }
+  }, []);
 
   return (
     <Link href={href(`/projects/${project.Slug}`)} className="group block space-y-6">
       <div className="relative aspect-video overflow-hidden border border-border group-hover:border-foreground/20 transition-colors duration-300 bg-foreground/[0.03]">
         <div className="absolute inset-0 sm:inset-[2.5%] group-hover:inset-0 transition-all duration-500 ease-out overflow-hidden">
-          {project.Image && (
+          {src && (
             <Image
-              src={imageUrl(project.Image)!}
+              ref={handleImageRef}
+              src={src}
               alt={projectName}
               fill
               sizes="(min-width: 1024px) 352px, (min-width: 768px) 50vw, 100vw"
